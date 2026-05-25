@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analisis Rupiah</title>
+    <style>
+        body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 0; background: #f4f7fb; color: #1a1a1a; }
+        .container { max-width: 960px; margin: 0 auto; padding: 24px; }
+        h1, h2 { margin: 0 0 12px; }
+        .card { background: #fff; border-radius: 16px; box-shadow: 0 12px 36px rgba(17, 24, 39, 0.08); padding: 24px; margin-bottom: 24px; }
+        .grid { display: grid; gap: 24px; grid-template-columns: 1fr 1fr; }
+        .summary-item { margin-bottom: 12px; }
+        .summary-value { font-weight: 700; margin-right: 8px; }
+        .advice-list { margin: 0; padding-left: 20px; }
+        .note { color: #555; margin-top: 12px; }
+        .button { display: inline-flex; padding: 10px 16px; border-radius: 10px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; border: none; cursor: pointer; }
+        .status { margin: 0; color: #334155; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>Analisis Rupiah</h1>
+            <p class="status" id="status">Memuat data...</p>
+        </div>
+
+        <div class="card">
+            <h2>Ringkasan Pergerakan</h2>
+            <div class="grid">
+                <div class="summary-item"><span class="summary-value" id="weakens">0</span> Hari Melemah</div>
+                <div class="summary-item"><span class="summary-value" id="strengthens">0</span> Hari Menguat</div>
+                <div class="summary-item"><span class="summary-value" id="unchanged">0</span> Hari Stabil</div>
+                <div class="summary-item" id="last-trend">Trend Terakhir: -</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Grafik Kurs IDR/USD</h2>
+            <canvas id="rateChart" width="800" height="400"></canvas>
+        </div>
+
+        <div class="card">
+            <h2>Rekomendasi Solusi AI</h2>
+            <ul class="advice-list" id="adviceList"></ul>
+            <p class="note">Saran dihasilkan otomatis berdasarkan pola pergerakan Rupiah. Untuk data nyata, letakkan file <strong>kurs_rupiah.csv</strong> di folder aplikasi.</p>
+        </div>
+
+        <div class="card">
+            <h2>5 Hari Terakhir</h2>
+            <table style="width:100%; border-collapse: collapse;">
+                <thead>
+                    <tr><th style="text-align:left; padding: 8px; border-bottom: 1px solid #e5e7eb;">Tanggal</th><th style="text-align:right; padding: 8px; border-bottom: 1px solid #e5e7eb;">Kurs</th><th style="text-align:right; padding: 8px; border-bottom: 1px solid #e5e7eb;">Perubahan</th><th style="text-align:right; padding: 8px; border-bottom: 1px solid #e5e7eb;">Trend</th></tr>
+                </thead>
+                <tbody id="recentRows"></tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>Petunjuk</h2>
+            <p>Buka <strong>http://localhost:5000</strong> di Chrome untuk melihat grafik dan rekomendasi.</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        async function loadAnalysis() {
+            const response = await fetch('/api/analysis');
+            const data = await response.json();
+
+            document.getElementById('status').textContent = data.note;
+            document.getElementById('weakens').textContent = data.summary.weakens;
+            document.getElementById('strengthens').textContent = data.summary.strengthens;
+            document.getElementById('unchanged').textContent = data.summary.unchanged;
+            document.getElementById('last-trend').textContent = 'Trend Terakhir: ' + data.last_trend;
+
+            const adviceList = document.getElementById('adviceList');
+            adviceList.innerHTML = '';
+            data.advice.forEach(item => {
+                const li = document.createElement('li');
+                li.textContent = item;
+                adviceList.appendChild(li);
+            });
+
+            const recentRows = document.getElementById('recentRows');
+            recentRows.innerHTML = '';
+            data.recent.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${item.date}</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e5e7eb; text-align:right;">${item.rate.toLocaleString('id-ID')}</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e5e7eb; text-align:right;">${item.change > 0 ? '+' : ''}${item.change.toFixed(2)} (${item.pct_change > 0 ? '+' : ''}${item.pct_change.toFixed(4)}%)</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e5e7eb; text-align:right;">${item.label}</td>
+                `;
+                recentRows.appendChild(tr);
+            });
+
+            const ctx = document.getElementById('rateChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.rates.map(item => item.date),
+                    datasets: [{
+                        label: 'IDR per USD',
+                        data: data.rates.map(item => item.rate),
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.15)',
+                        fill: true,
+                        tension: 0.25,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { display: true },
+                        y: { display: true, beginAtZero: false }
+                    }
+                }
+            });
+        }
+        loadAnalysis();
+    </script>
+</body>
+</html>
